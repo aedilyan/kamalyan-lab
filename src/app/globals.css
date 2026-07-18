@@ -1,26 +1,181 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Class-based dark mode: the `.dark` class on <html> flips the palette. */
+@custom-variant dark (&:where(.dark, .dark *));
 
+/* ------------------------------------------------------------------ */
+/* Kamalyan SAT Lab — semantic color tokens map to theme variables      */
+/* (defined per-theme below), so utilities like bg-surface adapt.       */
+/* ------------------------------------------------------------------ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--k-background);
+  --color-surface: var(--k-surface);
+  --color-surface-2: var(--k-surface-2);
+  --color-surface-3: var(--k-surface-3);
+  --color-border: var(--k-border);
+  --color-border-strong: var(--k-border-strong);
+  --color-foreground: var(--k-foreground);
+  --color-muted: var(--k-muted);
+  --color-faint: var(--k-faint);
+
+  --color-primary: var(--k-primary);
+  --color-primary-strong: var(--k-primary-strong);
+  --color-primary-soft: var(--k-primary-soft);
+  --color-on-primary: var(--k-on-primary);
+
+  --color-magenta: var(--k-magenta);
+  --color-purple: var(--k-purple);
+  --color-green: var(--k-green);
+  --color-amber: var(--k-amber);
+  --color-red: var(--k-red);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --radius-xl: 1rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Dark is the signature aesthetic and the default. */
+:root,
+.dark {
+  color-scheme: dark;
+  --k-background: #08090d;
+  --k-surface: #0f1118;
+  --k-surface-2: #161923;
+  --k-surface-3: #1d2130;
+  --k-border: #242938;
+  --k-border-strong: #333a4f;
+  --k-foreground: #e9edf6;
+  --k-muted: #8b92a6;
+  --k-faint: #5c6478;
+
+  --k-primary: #22e6e6;
+  --k-primary-strong: #10c6cd;
+  --k-primary-soft: #0c3a3f;
+  --k-on-primary: #04222a;
+
+  --k-magenta: #ff4fa3;
+  --k-purple: #a26bff;
+  --k-green: #34e5a0;
+  --k-amber: #ffb545;
+  --k-red: #ff5a6a;
+}
+
+/* Light theme — keeps the cyan brand on bright, cool-gray surfaces. */
+.light {
+  color-scheme: light;
+  --k-background: #f4f7fb;
+  --k-surface: #ffffff;
+  --k-surface-2: #f1f5fa;
+  --k-surface-3: #e6ecf3;
+  --k-border: #dfe5ee;
+  --k-border-strong: #c6cfdd;
+  --k-foreground: #101725;
+  --k-muted: #566076;
+  --k-faint: #8b95a8;
+
+  --k-primary: #0c96a5;
+  --k-primary-strong: #0a7f8c;
+  --k-primary-soft: #d5f3f5;
+  --k-on-primary: #ffffff;
+
+  --k-magenta: #d81e7e;
+  --k-purple: #7c47e6;
+  --k-green: #0f9d67;
+  --k-amber: #c9781a;
+  --k-red: #e0384a;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 35%, transparent);
+    color: #fff;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ------------------------------------------------------------------ */
+/* Reusable component/utility classes                                  */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Faint grid backdrop used behind hero + panels */
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--color-border) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--color-border) 55%, transparent) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  .card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+  }
+
+  /* Uppercase monospace micro-label ("EXPERIMENTAL SESSION 042") */
+  .mono-label {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 0.6875rem;
+    color: var(--color-muted);
+  }
+
+  .glow-cyan {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 40%, transparent),
+      0 0 28px -6px color-mix(in srgb, var(--color-primary) 60%, transparent);
+  }
+
+  .text-glow {
+    text-shadow: 0 0 22px color-mix(in srgb, var(--color-primary) 55%, transparent);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    border-radius: 0.6rem;
+    padding: 0.65rem 1.25rem;
+    font-size: 0.9rem;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: 0 0 26px -8px color-mix(in srgb, var(--color-primary) 80%, transparent);
+  }
+  .btn-primary:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 82%, white);
+  }
+  .btn-ghost {
+    background-color: var(--color-surface-2);
+    color: var(--color-foreground);
+    border: 1px solid var(--color-border-strong);
+  }
+  .btn-ghost:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 }

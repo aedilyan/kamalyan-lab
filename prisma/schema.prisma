@@ -1,0 +1,210 @@
+// Kamalyan SAT Lab — Prisma schema
+// Dev datastore: SQLite. Note: SQLite has no native enum/Json support in Prisma,
+// so status/role/difficulty fields are plain strings validated at the app layer.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth.js (NextAuth v5) models — User extended with role + passwordHash
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String? // null for OAuth-only accounts
+  role          String    @default("STUDENT") // STUDENT | ADMIN
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts     Account[]
+  sessions     Session[]
+  attempts     Attempt[]
+  subscription Subscription?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// Content: Subject -> Question (bank) -> Choice; grouped into TestSets
+// ---------------------------------------------------------------------------
+
+model Subject {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  questions Question[]
+  testSets  TestSet[]
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  subjectId   String
+  domain      String // e.g. "Algebra", "Advanced Math"
+  skill       String // e.g. "Linear equations in one variable"
+  difficulty  String   @default("MEDIUM") // EASY | MEDIUM | HARD
+  type        String   @default("MCQ") // MCQ | GRID (student-produced response)
+  stem        String // question text (markdown/LaTeX-ish)
+  imageUrl    String?
+  explanation String   @default("")
+  gridAnswer  String? // acceptable answer(s) for GRID type, comma-separated
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subject Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  choices Choice[]
+  inSets  TestSetQuestion[]
+  answers AttemptAnswer[]
+}
+
+model Choice {
+  id         String  @id @default(cuid())
+  questionId String
+  order      Int // 0..3 -> A..D
+  text       String
+  isCorrect  Boolean @default(false)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, order])
+}
+
+model TestSet {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  description String   @default("")
+  subjectId   String
+  module      Int      @default(1)
+  durationSec Int      @default(1560) // default ~26 min (SAT Math module)
+  difficulty  String   @default("MIXED") // EASY | MEDIUM | HARD | MIXED
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subject   Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  questions TestSetQuestion[]
+  attempts  Attempt[]
+}
+
+model TestSetQuestion {
+  id         String @id @default(cuid())
+  testSetId  String
+  questionId String
+  order      Int
+
+  testSet  TestSet  @relation(fields: [testSetId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([testSetId, questionId])
+  @@unique([testSetId, order])
+}
+
+// ---------------------------------------------------------------------------
+// Attempts: a student's run through a TestSet, with per-question answers
+// ---------------------------------------------------------------------------
+
+model Attempt {
+  id             String    @id @default(cuid())
+  userId         String
+  testSetId      String
+  status         String    @default("IN_PROGRESS") // IN_PROGRESS | COMPLETED
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+  totalQuestions Int       @default(0)
+  correctCount   Int       @default(0)
+  rawScore       Int? // number correct
+  scaledScore    Int? // approximated 200-800 (Math section)
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testSet TestSet         @relation(fields: [testSetId], references: [id], onDelete: Cascade)
+  answers AttemptAnswer[]
+
+  @@index([userId])
+}
+
+model AttemptAnswer {
+  id             String   @id @default(cuid())
+  attemptId      String
+  questionId     String
+  selectedChoiceId String?
+  gridValue      String?
+  isCorrect      Boolean  @default(false)
+  flagged        Boolean  @default(false)
+  timeSpentSec   Int      @default(0)
+  answeredAt     DateTime @default(now())
+
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+}
+
+// ---------------------------------------------------------------------------
+// Subscriptions: free plan only for now (payment processor not yet wired)
+// ---------------------------------------------------------------------------
+
+model Plan {
+  id            String         @id @default(cuid())
+  name          String         @unique // FREE | PRO
+  label         String // display name
+  priceCents    Int            @default(0)
+  interval      String         @default("month") // month | year
+  features      String         @default("") // newline-separated feature list
+  isActive      Boolean        @default(true)
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  planId    String
+  status    String   @default("ACTIVE") // ACTIVE | CANCELED
+  startedAt DateTime @default(now())
+  renewsAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan Plan @relation(fields: [planId], references: [id])
+}
