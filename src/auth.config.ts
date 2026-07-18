@@ -6,6 +6,8 @@ import Google from "next-auth/providers/google";
 const googleEnabled = !!process.env.AUTH_GOOGLE_ID && !!process.env.AUTH_GOOGLE_SECRET;
 
 export const authConfig = {
+  // Trust the deployment host (Vercel) so callback URLs resolve in production.
+  trustHost: true,
   pages: {
     signIn: "/login",
   },

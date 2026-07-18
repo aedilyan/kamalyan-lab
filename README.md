@@ -15,16 +15,17 @@ user management) built into the same app behind an `ADMIN` role.
 - **Tailwind CSS v4** (CSS-based theme in `src/app/globals.css`)
 - **Auth.js / NextAuth v5** — email + password (bcrypt) and optional Google OAuth,
   JWT sessions, role in the token
-- **Prisma 6 + SQLite** for local dev (see deployment note below)
+- **Prisma 6 + PostgreSQL (Neon)** — pooled `DATABASE_URL` at runtime, direct
+  `DATABASE_URL_UNPOOLED` for schema sync
 
 ## Getting started
 
 ```bash
 npm install
-# edit the provided .env (DATABASE_URL + AUTH_SECRET are pre-filled for local dev)
-npm run db:migrate          # create the SQLite schema
-npm run db:seed             # seed plans, users, questions, test sets
-npm run dev                 # http://localhost:3000
+cp .env.example .env         # fill in Neon DATABASE_URL(_UNPOOLED) + AUTH_SECRET
+npm run db:push              # create the Postgres schema (prisma db push)
+npm run db:seed              # seed plans, users, questions, test sets
+npm run dev                  # http://localhost:3000
 ```
 
 ### Seeded accounts
@@ -90,16 +91,20 @@ prisma/schema.prisma   data model
 prisma/seed.ts         seed script
 ```
 
-## Deployment note (important)
+## Deployment (Vercel + Neon)
 
-This project uses **SQLite** for local development. Vercel's serverless filesystem is
-ephemeral, so **SQLite will not persist in production.** Before deploying:
+The app targets **Vercel** with a **Neon Postgres** database.
 
-1. Provision a Postgres database (Vercel Postgres / Neon / Supabase).
-2. Change the Prisma datasource `provider` to `postgresql` and set `DATABASE_URL`
-   to the Postgres connection string.
-3. Run `prisma migrate deploy` and (optionally) `npm run db:seed`.
-4. Set `AUTH_SECRET`, `AUTH_URL`, and any Google vars in the Vercel project settings.
+1. Add the **Neon** integration to the Vercel project (Storage tab) — it auto-injects
+   `DATABASE_URL` and `DATABASE_URL_UNPOOLED` into the project's env.
+2. Set `AUTH_SECRET` (generate with `npx auth secret`) in the Vercel project env.
+   The host is auto-trusted via `trustHost`, so `AUTH_URL` is optional.
+3. Push the schema + seed once against Neon (from your machine, with the Neon URLs in
+   `.env`): `npm run db:push && npm run db:seed`.
+4. Deploy. `prisma generate` runs automatically on install (`postinstall`).
+
+To add Google login later, set `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` in Vercel and add
+the redirect URI `https://<domain>/api/auth/callback/google`.
 
 ## Useful scripts
 
